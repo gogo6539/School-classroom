@@ -1,0 +1,16 @@
+---
+- name: Safety check - a target PC is required
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Stop if no target was given
+      ansible.builtin.assert:
+        that:
+          - target is defined
+          - target | length > 0
+          - target != 'classroom'
+          - target != 'all'
+        fail_msg: "Give one PC, e.g.  -e target=pc-02"
+
+- import_playbook: pcs.yml
+- import_playbook: reset.yml

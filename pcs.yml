@@ -1,0 +1,106 @@
+---
+- name: Classroom PC baseline
+  hosts: "{{ target | default('classroom') }}"
+  become: true
+  tasks:
+
+    - name: Set hostname from inventory name
+      ansible.builtin.hostname:
+        name: "{{ inventory_hostname }}"
+
+    - name: Fix hostname in /etc/hosts
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: '^127\.0\.1\.1'
+        line: "127.0.1.1 {{ inventory_hostname }}"
+
+    - name: Install apps
+      ansible.builtin.apt:
+        name: "{{ apps }}"
+        state: present
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install ArtCraft office apps (WordCraft, GridCraft, DeckCraft)
+      ansible.builtin.apt:
+        deb: "{{ item }}"
+        state: present
+      loop: "{{ craft_debs }}"
+
+    - name: Student account exists
+      ansible.builtin.user:
+        name: student
+        shell: /bin/bash
+        create_home: yes
+	password_lock: yes
+
+    - name: Group for passwordless login exists
+      ansible.builtin.group:
+        name: nopasswdlogin
+        state: present
+
+    - name: Student logs in without password
+      ansible.builtin.user:
+        name: student
+        groups: nopasswdlogin
+        append: yes
+
+    - name: Student is NOT in sudo group
+      ansible.builtin.command: gpasswd -d student sudo
+      register: rm_sudo
+      changed_when: rm_sudo.rc == 0
+      failed_when: false
+
+    - name: Firefox policies folder
+      ansible.builtin.file:
+        path: /etc/firefox/policies
+        state: directory
+        mode: "0755"
+
+    - name: Firefox policies (homepage, bookmarks, restrictions, blocked sites)
+      ansible.builtin.template:
+        src: templates/policies.json.j2
+        dest: /etc/firefox/policies/policies.json
+        mode: "0644"
+
+    - name: SSH is running
+      ansible.builtin.service:
+        name: ssh
+        state: started
+        enabled: yes
+
+    - name: Auto shutdown on weekdays
+      ansible.builtin.cron:
+        name: "auto shutdown"
+        cron_file: auto-shutdown
+        user: root
+        weekday: "1-5"
+        hour: "{{ shutdown_hour }}"
+        minute: "{{ shutdown_minute }}"
+        job: '/sbin/shutdown -h +5 "PC will shut down in 5 minutes"'
+
+    - name: Allow terminal only for sudo group (survives updates)
+      ansible.builtin.shell: |
+        if dpkg-statoverride --list /usr/bin/xfce4-terminal >/dev/null; then
+          exit 0
+        fi
+        dpkg-statoverride --update --add root sudo 0750 /usr/bin/xfce4-terminal
+        echo CHANGED
+      register: term_block
+      changed_when: "'CHANGED' in term_block.stdout"
+
+    - name: Copy student template archive
+      ansible.builtin.copy:
+        src: files/student-template.tar.gz
+        dest: /opt/student-template.tar.gz
+        owner: root
+        group: root
+        mode: "0644"
+      register: tpl
+
+    - name: Unpack student template (only when archive changed)
+      ansible.builtin.shell: |
+        rm -rf /opt/student-template
+        mkdir -p /opt/student-template
+        tar -xzf /opt/student-template.tar.gz -C /opt/student-template
+      when: tpl.changed

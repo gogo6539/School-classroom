@@ -1,0 +1,19 @@
+---
+- name: Capture student desktop from master PC
+  hosts: pc-01
+  become: true
+  tasks:
+
+    - name: Pack /home/student (without cache and trash)
+      ansible.builtin.command: >
+        tar -czf /tmp/student-template.tar.gz
+        --exclude=./.cache
+        --exclude=./.local/share/Trash
+        --exclude=./.xsession-errors
+        -C /home/student .
+
+    - name: Download the archive to the server
+      ansible.builtin.fetch:
+        src: /tmp/student-template.tar.gz
+        dest: files/student-template.tar.gz
+        flat: yes

@@ -1,0 +1,9 @@
+---
+- name: Shut down classroom PCs
+  hosts: "{{ target | default('classroom', true) }}"
+  become: true
+  gather_facts: false
+  tasks:
+
+    - name: Shut down in 1 minute with a warning
+      ansible.builtin.command: /sbin/shutdown -h +1 "PC will shut down in 1 minute. Save your work!"

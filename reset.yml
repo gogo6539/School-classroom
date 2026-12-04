@@ -1,0 +1,26 @@
+---
+- name: Reset student account from template
+  hosts: "{{ target | default('none') }}"
+  become: true
+  tasks:
+
+    - name: Log out student if logged in
+      ansible.builtin.command: pkill -KILL -u student
+      register: kill_student
+      changed_when: kill_student.rc == 0
+      failed_when: false
+
+    - name: Wait a moment for the session to close
+      ansible.builtin.pause:
+        seconds: 3
+      when: kill_student.rc == 0
+
+    - name: Restore /home/student from template
+      ansible.builtin.command: rsync -a --delete /opt/student-template/ /home/student/
+
+    - name: Give the files back to student
+      ansible.builtin.file:
+        path: /home/student
+        owner: student
+        group: student
+        recurse: yes

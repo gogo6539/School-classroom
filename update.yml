@@ -1,0 +1,37 @@
+---
+- name: Update classroom PCs (OS, patches, packages)
+  hosts: "{{ target | default('classroom', true) }}"
+  become: true
+  tasks:
+
+    - name: Upgrade all packages (security patches, kernel, apps)
+      ansible.builtin.apt:
+        update_cache: yes
+        upgrade: dist
+        autoremove: yes
+        autoclean: yes
+        lock_timeout: 300
+
+    - name: Update Flatpak apps
+      ansible.builtin.command: flatpak update -y --noninteractive
+      register: flatpak_out
+      changed_when: "'Nothing to do' not in flatpak_out.stdout"
+      failed_when: false
+
+    - name: Check if a restart is needed
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_flag
+
+    - name: Show if restart is needed
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: restart needed = {{ reboot_flag.stat.exists }}"
+
+    - name: Restart PC (only if needed AND allowed)
+      ansible.builtin.reboot:
+        msg: "PC restarts after updates in 1 minute. Save your work!"
+        pre_reboot_delay: 60
+        reboot_timeout: 600
+      when:
+        - reboot_flag.stat.exists
+        - (reboot | default('no', true)) == 'yes'

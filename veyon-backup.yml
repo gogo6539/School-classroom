@@ -1,0 +1,59 @@
+---
+- name: Veyon service on classroom PCs
+  hosts: "{{ target | default('classroom') }}"
+  become: true
+  tasks:
+
+    - name: Add Veyon PPA
+      ansible.builtin.command: add-apt-repository -y ppa:veyon/stable
+      args:
+        creates: /etc/apt/sources.list.d/*veyon*
+
+    - name: Refresh package list if Veyon is not known yet
+      ansible.builtin.shell: |
+        if apt-cache show veyon >/dev/null 2>&1; then
+          exit 0
+        fi
+        apt-get update
+        echo CHANGED
+      register: veyon_refresh
+      changed_when: "'CHANGED' in veyon_refresh.stdout"
+
+    - name: Install Veyon
+      ansible.builtin.apt:
+        name: veyon
+        state: present
+
+    - name: Veyon config folder
+      ansible.builtin.file:
+        path: /etc/veyon
+        state: directory
+        mode: "0755"
+
+    - name: Copy Veyon config
+      ansible.builtin.copy:
+        src: files/veyon-config.json
+        dest: /etc/veyon/veyon-config.json
+        mode: "0644"
+      notify: Apply Veyon config
+
+    - name: Teacher public key folder
+      ansible.builtin.file:
+        path: /etc/veyon/keys/public/teacher
+        state: directory
+        mode: "0755"
+
+    - name: Copy teacher public key
+      ansible.builtin.copy:
+        src: files/teacher_public_key.pem
+        dest: /etc/veyon/keys/public/teacher/key
+        mode: "0444"
+      notify: Restart Veyon
+
+  handlers:
+    - name: Apply Veyon config
+      ansible.builtin.command: veyon-cli config import /etc/veyon/veyon-config.json
+      notify: Restart Veyon
+
+    - name: Restart Veyon
+      ansible.builtin.command: veyon-cli service restart

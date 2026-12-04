@@ -1,0 +1,61 @@
+---
+- name: Update blocked websites list (server)
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  become: false
+  vars:
+    action_clean: "{{ action | default('list', true) | lower | trim }}"
+    sites_clean: >-
+      {{ (sites | default('', true)).split(',')
+         | map('trim') | map('lower')
+         | map('regex_replace', '^https?://', '')
+         | map('regex_replace', '^www\.', '')
+         | map('regex_replace', '/.*$', '')
+         | select | list }}
+  tasks:
+
+    - name: Check input
+      ansible.builtin.assert:
+        that:
+          - action_clean in ['block', 'unblock', 'list']
+          - action_clean == 'list' or sites_clean | length > 0
+        fail_msg: "Choose block/unblock and type a website, e.g. facebook.com"
+
+    - name: Block websites
+      ansible.builtin.lineinfile:
+        path: "{{ blocked_sites_file }}"
+        line: "{{ item }}"
+        create: yes
+      loop: "{{ sites_clean }}"
+      when: action_clean == 'block'
+
+    - name: Unblock websites
+      ansible.builtin.lineinfile:
+        path: "{{ blocked_sites_file }}"
+        line: "{{ item }}"
+        state: absent
+      loop: "{{ sites_clean }}"
+      when: action_clean == 'unblock'
+
+    - name: Currently blocked websites
+      ansible.builtin.debug:
+        msg: "{{ lookup('ansible.builtin.file', blocked_sites_file).splitlines() | select | list }}"
+
+- name: Apply blocked websites to Firefox on PCs
+  hosts: "{{ target | default('classroom', true) }}"
+  become: true
+  tasks:
+
+    - name: Firefox policies with blocked sites
+      ansible.builtin.template:
+        src: templates/policies.json.j2
+        dest: /etc/firefox/policies/policies.json
+        mode: "0644"
+
+    - name: Close Firefox for student so the change applies now
+      ansible.builtin.command: pkill -u student firefox
+      register: ff_close
+      changed_when: ff_close.rc == 0
+      failed_when: false
+      when: (apply_now | default('no', true)) == 'yes'

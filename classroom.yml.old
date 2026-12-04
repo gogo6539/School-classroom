@@ -1,0 +1,10 @@
+apps:
+  - libreoffice
+  - p7zip-full
+  - unrar
+  - firefox
+  - openssh-server
+
+shutdown_hour: "18"
+shutdown_minute: "0"
+homepage: "https://www.office.com"
