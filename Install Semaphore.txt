@@ -1,0 +1,89 @@
+1. In a browser, open the Releases page at github.com/semaphoreui/semaphore. (NEWEST VERSION TO 26.11.2026 IS 2.20.23)
+
+2. Find the newest release and copy the link to the file that ends in _linux_amd64.deb.
+
+3. On the server, run:
+	cd ~
+	wget https://github.com/semaphoreui/semaphore/releases/download/v2.20.23/semaphore_2.20.23_linux_amd64.deb
+	sudo apt install ./semaphore_*_linux_amd64.deb
+	semaphore version
+
+4. First setup
+	mkdir -p ~/semaphore && cd ~/semaphore
+	semaphore setup
+
+Answers on wizard questions:
+	Question		Answer
+	Database		BoltDB or SQLite, whichever is in the 					list. Either is fine for a school.
+	Playbook path		/home/ansible/semaphore/tmp
+	Web URL			http://192.168.137.10:3000
+	Email alerts, 
+	Telegram, LDAP		no
+	Config output 
+	directory		/home/ansible/semaphore
+	Admin username, 
+	email, name, 
+	password		Your own admin account. Write it down.
+
+At the end, it creates config.json.
+
+5. Run Semaphore as a service (starts on boot)
+	sudo nano /etc/systemd/system/semaphore.service
+		[Unit]
+		Description=Semaphore Ansible UI
+		After=network-online.target
+
+		[Service]
+		User=ansible
+		WorkingDirectory=/home/ansible/semaphore
+		ExecStart=/usr/bin/semaphore server --config 				/home/ansible/semaphore/config.json
+		Restart=always
+
+		[Install]
+		WantedBy=multi-user.target
+	
+	sudo systemctl daemon-reload
+	sudo systemctl enable --now semaphore
+	systemctl status semaphore
+
+The status should say active (running). Running it as the ansible user means it can read your school-ansible folder. Semaphore shouldn't run as root.
+
+Now open http://192.168.137.10:3000 in a browser on your Windows host and log in.
+
+6. Connect the project (in the web UI)
+	New Project → name it School.
+	Key Store → New Key, create two keys:
+	pc-ssh, type SSH Key. Paste the server's private key. Find it with ls ~/.ssh/, usually id_ed25519, then show it with cat ~/.ssh/id_ed25519.
+	pc-sudo, type Login with password. Login itadmin, plus itadmin's sudo password on the PCs.
+	Repositories → New: name school-ansible, URL /home/ansible/school-ansible, which is a local path.
+	Inventory → New: name classroom, type File, path inventory.ini. Set User credentials to pc-ssh and Sudo credentials to pc-sudo.
+	Environment → New: name default, leave it empty {}.
+
+7. Make the reset safe for the teacher
+In reset.yml, change the hosts: line:
+ 	 hosts: "{{ target | default('none') }}"
+
+Now the reset only runs on the PC the teacher chooses. If no PC is chosen, nothing is reset, so a wrong click can't wipe the whole classroom. From the terminal, you now run it like this:
+	 ansible-playbook reset.yml -e target=pc-02
+
+8. The "Reset student PC" button
+Task Templates → New Template:
+
+Name: Reset student PC
+Playbook: reset.yml
+Inventory, Repository, Environment: the ones from Step 4
+Survey variables → Add: name target, title"Which PC? (e.g. pc-02)", required
+
+Name: Full reset PC
+Playbook: full-reset.yml
+Inventory, Repository and Environment are the same as for the first template.
+Survey variable: name target, title "Which PC? (e.g. pc-02)", required.
+
+Click Run, type pc-02, and watch the log. It should end with the same PLAY RECAP you see in the terminal.
+
+----------------------------------------------------------------------
+What to send me
+The output from Step 0
+Whether systemctl status semaphore shows active (running)
+The result of the first Reset student PC run in Semaphore. If it hangs or fails, copy the log text.
+
