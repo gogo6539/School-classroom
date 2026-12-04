@@ -1,0 +1,17 @@
+{
+  "policies": {
+    "Homepage": { "URL": "{{ homepage }}", "Locked": true, "StartPage": "homepage" },
+    "DisplayBookmarksToolbar": "always",
+    "Bookmarks": [
+      { "Title": "Office 365", "URL": "https://www.office.com", "Placement": "toolbar" }
+    ],
+    "PasswordManagerEnabled": false,
+    "OfferToSaveLogins": false,
+    "BlockAboutConfig": true,
+    "DisableDeveloperTools": true,
+    "ExtensionSettings": { "*": { "installation_mode": "blocked" } },
+    "WebsiteFilter": {
+      "Block": {{ blocked_sites | map('regex_replace', '^(.*)$', '*://*.\\1/*') | list | to_json }}
+    }
+  }
+}
