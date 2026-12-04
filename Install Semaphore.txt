@@ -81,9 +81,3 @@ Survey variable: name target, title "Which PC? (e.g. pc-02)", required.
 
 Click Run, type pc-02, and watch the log. It should end with the same PLAY RECAP you see in the terminal.
 
-----------------------------------------------------------------------
-What to send me
-The output from Step 0
-Whether systemctl status semaphore shows active (running)
-The result of the first Reset student PC run in Semaphore. If it hangs or fails, copy the log text.
-
