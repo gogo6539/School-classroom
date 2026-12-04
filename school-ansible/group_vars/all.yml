@@ -1,0 +1,3 @@
+---
+blocked_sites_file: /home/ansible/school-data/blocked_sites.txt
+blocked_sites: "{{ lookup('ansible.builtin.file', blocked_sites_file).splitlines() | map('trim') | select | list }}"

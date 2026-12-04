@@ -1,0 +1,18 @@
+---
+ansible_user: itadmin
+ansible_become: true
+
+apps:
+  - firefox
+  - p7zip-full
+  - file-roller
+  - openssh-server
+
+craft_debs:
+  - "https://github.com/storytold/wordcraft/releases/download/v0.18.1/wordcraft-0.18.1-linux-x86_64.deb"
+  - "https://github.com/storytold/gridcraft/releases/download/v0.19.1/gridcraft-0.19.1-linux-x86_64.deb"
+  - "https://github.com/storytold/deckcraft/releases/download/v0.18.1/deckcraft-0.18.1-linux-x86_64.deb"
+
+homepage: "https://www.office.com"
+shutdown_hour: "18"
+shutdown_minute: "0"
