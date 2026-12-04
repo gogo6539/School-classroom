@@ -1,1 +1,7 @@
+1. Update and upgrade packages
+sudo apt update && sudo apt upgrade -y
+2. Add the Veyon PPA:
+sudo add-apt-repository ppa:veyon/stable
+sudo apt update
+sudo apt isntall veyon
 
